@@ -7,6 +7,7 @@
 
 **ResearchMind** is an autonomous multi-agent research assistant designed to conduct deep, factual, end-to-end research on any topic. By coordinating a team of specialized AI agents, the system autonomously searches the live web, extracts full-text webpage data, synthesizes structured executive reports, critiques output quality, and exports publication-ready deliverables.
 
+🔗 **Live:** [https://research-mind-multi-agent-researcher.streamlit.app/](https://research-mind-multi-agent-researcher.streamlit.app/)
 🔗 **Repository:** [https://github.com/Suhana-Pendhari/multi-agent-researcher](https://github.com/Suhana-Pendhari/multi-agent-researcher)
 
 ---
