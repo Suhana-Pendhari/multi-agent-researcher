@@ -83,14 +83,6 @@ html, body, [class*="css"] {
     margin: 2rem 0;
 }
 
-.input-card {
-    background: rgba(255,255,255,0.03);
-    border: 1px solid rgba(255,140,50,0.15);
-    border-radius: 16px;
-    padding: 2rem 2.5rem;
-    margin-bottom: 2rem;
-    backdrop-filter: blur(8px);
-}
 
 .stTextInput > div > div > input {
     background: rgba(255,255,255,0.05) !important;
@@ -372,7 +364,6 @@ st.markdown("""
 col_input, col_spacer, col_pipeline = st.columns([5, 0.5, 4])
 
 with col_input:
-    st.markdown('<div class="input-card">', unsafe_allow_html=True)
     topic = st.text_input(
         "Research Topic",
         placeholder="e.g. Quantum computing breakthroughs in 2025",
@@ -384,10 +375,9 @@ with col_input:
         use_container_width=True,
         disabled=st.session_state.running,
     )
-    st.markdown('</div>', unsafe_allow_html=True)
 
     st.markdown("""
-    <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-bottom:1.5rem;">
+    <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-bottom:1.5rem;margin-top:0.8rem;">
         <span style="font-family:'DM Mono',monospace;font-size:0.68rem;color:#605850;letter-spacing:0.1em;">TRY →</span>
     """, unsafe_allow_html=True)
     for ex in ["LLM agents 2025", "CRISPR gene editing", "Fusion energy progress"]:
