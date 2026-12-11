@@ -351,6 +351,8 @@ if "error_details" not in st.session_state:
     st.session_state.error_details = None
 if "report_name" not in st.session_state:
     st.session_state.report_name = "research_report.md"
+if "current_step" not in st.session_state:
+    st.session_state.current_step = None
 
 st.markdown("""
 <div class="hero">
@@ -359,6 +361,9 @@ st.markdown("""
     <p class="hero-sub">
         Four specialized AI agents collaborate — searching, scraping, writing,
         and critiquing — to deliver a polished research report on any topic.
+    </p>
+    <p style="font-family:'DM Mono',monospace;font-size:0.68rem;color:#605850;letter-spacing:0.12em;margin-top:0.8rem;">
+        Built by Suhana Pendhari
     </p>
 </div>
 <div class="divider"></div>
@@ -406,10 +411,8 @@ with col_pipeline:
     def s(step):
         if step in r:
             return "done"
-        if st.session_state.running:
-            for key in ["search", "reader", "writer", "critic"]:
-                if key not in r:
-                    return "running" if key == step else "waiting"
+        if st.session_state.running and st.session_state.current_step == step:
+            return "running"
         return "waiting"
 
     step_card("01", "Search Agent", s("search"), "Gathers recent web information")
@@ -423,6 +426,7 @@ def fail_step(step_name: str, exc: Exception):
     st.session_state.error_details = traceback.format_exc()
     st.session_state.running = False
     st.session_state.done = False
+    st.session_state.current_step = None
     st.rerun()
 
 
@@ -440,6 +444,7 @@ if run_btn:
         st.session_state.error_details = None
         st.session_state.running = True
         st.session_state.done = False
+        st.session_state.current_step = "search"
         st.rerun()
 
 if st.session_state.running and not st.session_state.done:
@@ -454,6 +459,7 @@ if st.session_state.running and not st.session_state.done:
         )
 
     try:
+        st.session_state.current_step = "search"
         progress_bar.progress(25, text="Step 1/4: Searching web for information...")
         status_placeholder.info("Search Agent is gathering recent web information...")
         search_agent = build_search_agent()
@@ -466,6 +472,7 @@ if st.session_state.running and not st.session_state.done:
         fail_step("Search", e)
 
     try:
+        st.session_state.current_step = "reader"
         progress_bar.progress(50, text="Step 2/4: Scraping and reading content...")
         status_placeholder.info("Reader Agent is scraping top resources for deeper content...")
         reader_agent = build_reader_agent()
@@ -482,6 +489,7 @@ if st.session_state.running and not st.session_state.done:
         fail_step("Reader", e)
 
     try:
+        st.session_state.current_step = "writer"
         progress_bar.progress(75, text="Step 3/4: Writing research report...")
         status_placeholder.info("Writer is synthesizing the research into a structured report...")
         research_combined = (
@@ -497,6 +505,7 @@ if st.session_state.running and not st.session_state.done:
         fail_step("Writer", e)
 
     try:
+        st.session_state.current_step = "critic"
         progress_bar.progress(90, text="Step 4/4: Reviewing and critiquing...")
         status_placeholder.info("Critic is reviewing the report for quality...")
         time.sleep(2)
@@ -511,6 +520,7 @@ if st.session_state.running and not st.session_state.done:
     st.session_state.report_name = f"research_report_{int(time.time())}.md"
     st.session_state.running = False
     st.session_state.done = True
+    st.session_state.current_step = None
     st.rerun()
 
 r = st.session_state.results
@@ -605,6 +615,6 @@ if r:
 
 st.markdown("""
 <div class="notice">
-    ResearchMind · Powered by LangChain multi-agent pipeline · Built with Streamlit
+    ResearchMind · Built by Suhana Pendhari · Powered by LangChain multi-agent pipeline · Built with Streamlit
 </div>
 """, unsafe_allow_html=True)
