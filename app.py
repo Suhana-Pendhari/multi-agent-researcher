@@ -406,19 +406,52 @@ with col_input:
 
 with col_pipeline:
     st.markdown('<div class="section-heading">Pipeline</div>', unsafe_allow_html=True)
-    r = st.session_state.results
 
-    def s(step):
-        if step in r:
-            return "done"
-        if st.session_state.running and st.session_state.current_step == step:
-            return "running"
-        return "waiting"
+    # Create persistent placeholders so we can update cards live during execution
+    ph_search = st.empty()
+    ph_reader = st.empty()
+    ph_writer = st.empty()
+    ph_critic = st.empty()
 
-    step_card("01", "Search Agent", s("search"), "Gathers recent web information")
-    step_card("02", "Reader Agent", s("reader"), "Scrapes & extracts deep content")
-    step_card("03", "Writer Chain", s("writer"), "Drafts the full research report")
-    step_card("04", "Critic Chain", s("critic"), "Reviews & scores the report")
+    PIPELINE_STEPS = [
+        ("search", "01", "Search Agent",  "Gathers recent web information",   ph_search),
+        ("reader", "02", "Reader Agent",  "Scrapes & extracts deep content",   ph_reader),
+        ("writer", "03", "Writer Chain",  "Drafts the full research report",   ph_writer),
+        ("critic", "04", "Critic Chain",  "Reviews & scores the report",       ph_critic),
+    ]
+
+    def render_pipeline(current_step_key, completed_keys):
+        """Write all four step cards into their placeholders."""
+        for key, num, title, desc, ph in PIPELINE_STEPS:
+            if key in completed_keys:
+                state = "done"
+            elif key == current_step_key:
+                state = "running"
+            else:
+                state = "waiting"
+            status_map = {
+                "waiting": ("WAITING",   "status-waiting"),
+                "running": ("● RUNNING", "status-running"),
+                "done":    ("✓ DONE",    "status-done"),
+            }
+            label, cls = status_map[state]
+            card_cls = {"running": "active", "done": "done"}.get(state, "")
+            ph.markdown(f"""
+            <div class="step-card {card_cls}">
+                <div class="step-header">
+                    <span class="step-num">{num}</span>
+                    <span class="step-title">{title}</span>
+                    <span class="step-status {cls}">{label}</span>
+                </div>
+                <div style='font-size:0.82rem;color:#706860;margin-top:0.3rem;'>{desc}</div>
+            </div>
+            """, unsafe_allow_html=True)
+
+    # Initial render based on current session state
+    render_pipeline(
+        st.session_state.current_step,
+        set(st.session_state.results.keys()),
+    )
 
 
 def fail_step(step_name: str, exc: Exception):
@@ -427,6 +460,7 @@ def fail_step(step_name: str, exc: Exception):
     st.session_state.running = False
     st.session_state.done = False
     st.session_state.current_step = None
+    render_pipeline(None, set(results.keys()))
     st.rerun()
 
 
@@ -458,8 +492,12 @@ if st.session_state.running and not st.session_state.done:
             f"Groq rate limit reached. Waiting {seconds:.1f}s, then retrying ({attempt}/{total})..."
         )
 
+    def set_step(step_key):
+        st.session_state.current_step = step_key
+        render_pipeline(step_key, set(results.keys()))
+
     try:
-        st.session_state.current_step = "search"
+        set_step("search")
         progress_bar.progress(25, text="Step 1/4: Searching web for information...")
         status_placeholder.info("Search Agent is gathering recent web information...")
         search_agent = build_search_agent()
@@ -468,11 +506,12 @@ if st.session_state.running and not st.session_state.done:
         }, on_wait=on_wait)
         results["search"] = extract_text(sr)
         st.session_state.results = dict(results)
+        render_pipeline("search", set(results.keys()))
     except Exception as e:
         fail_step("Search", e)
 
     try:
-        st.session_state.current_step = "reader"
+        set_step("reader")
         progress_bar.progress(50, text="Step 2/4: Scraping and reading content...")
         status_placeholder.info("Reader Agent is scraping top resources for deeper content...")
         reader_agent = build_reader_agent()
@@ -485,11 +524,12 @@ if st.session_state.running and not st.session_state.done:
         }, on_wait=on_wait)
         results["reader"] = extract_text(rr)
         st.session_state.results = dict(results)
+        render_pipeline("reader", set(results.keys()))
     except Exception as e:
         fail_step("Reader", e)
 
     try:
-        st.session_state.current_step = "writer"
+        set_step("writer")
         progress_bar.progress(75, text="Step 3/4: Writing research report...")
         status_placeholder.info("Writer is synthesizing the research into a structured report...")
         research_combined = (
@@ -501,11 +541,12 @@ if st.session_state.running and not st.session_state.done:
             "research": research_combined,
         }, on_wait=on_wait)
         st.session_state.results = dict(results)
+        render_pipeline("writer", set(results.keys()))
     except Exception as e:
         fail_step("Writer", e)
 
     try:
-        st.session_state.current_step = "critic"
+        set_step("critic")
         progress_bar.progress(90, text="Step 4/4: Reviewing and critiquing...")
         status_placeholder.info("Critic is reviewing the report for quality...")
         time.sleep(2)
@@ -513,6 +554,7 @@ if st.session_state.running and not st.session_state.done:
             "report": clip_text(results["writer"], 2800),
         }, on_wait=on_wait)
         st.session_state.results = dict(results)
+        render_pipeline(None, set(results.keys()))
     except Exception as e:
         fail_step("Critic", e)
 

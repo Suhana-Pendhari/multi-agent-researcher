@@ -40,20 +40,25 @@ def _clean_text(text: str, is_unicode_font: bool = True) -> str:
     text = re.sub(r"[*_`]+", "", text)
     text = text.replace("\u00a0", " ")
 
+    # Always normalize common Unicode punctuation that fpdf can mis-encode
+    always_replace = {
+        "\u2014": "-",   # em dash
+        "\u2013": "-",   # en dash
+        "\u2018": "'",   # left single quote
+        "\u2019": "'",   # right single quote
+        "\u201c": '"',   # left double quote
+        "\u201d": '"',   # right double quote
+        "\u2022": "-",   # bullet
+        "\u2026": "...", # ellipsis
+        "\u00b7": "-",   # middle dot
+        "\u00ae": "(R)", # registered
+        "\u00a9": "(C)", # copyright
+        "\u2122": "(TM)", # trademark
+    }
+    for k, v in always_replace.items():
+        text = text.replace(k, v)
+
     if not is_unicode_font:
-        replacements = {
-            "\u201c": '"',
-            "\u201d": '"',
-            "\u2018": "'",
-            "\u2019": "'",
-            "\u2014": "-",
-            "\u2013": "-",
-            "\u2022": "-",
-            "\u2026": "...",
-            "\u00b7": "-",
-        }
-        for k, v in replacements.items():
-            text = text.replace(k, v)
         text = text.encode("latin-1", "replace").decode("latin-1")
 
     return text.strip()
@@ -142,6 +147,26 @@ def build_report_pdf(topic: str, report: str, feedback: str | None = None) -> by
     return bytes(pdf.output())
 
 
+def _cell_line_count(pdf: FPDF, text: str, col_w: float) -> int:
+    """Estimate how many lines a cell's text will wrap to at the current font."""
+    if not text:
+        return 1
+    words = text.split()
+    lines = 1
+    current_w = 0.0
+    space_w = pdf.get_string_width(" ")
+    for word in words:
+        word_w = pdf.get_string_width(word)
+        if current_w == 0.0:
+            current_w = word_w
+        elif current_w + space_w + word_w <= col_w - 2:
+            current_w += space_w + word_w
+        else:
+            lines += 1
+            current_w = word_w
+    return lines
+
+
 def _render_table(pdf: FPDF, font_name: str, table_lines: list, is_unicode: bool) -> None:
     """Render a markdown table as a formatted grid in the PDF."""
     # Parse all rows, skip the separator row (---|---|---)
@@ -156,10 +181,10 @@ def _render_table(pdf: FPDF, font_name: str, table_lines: list, is_unicode: bool
     if not rows:
         return
 
-    # Determine column count and widths
+    # Determine column count and equal widths
     col_count = max(len(r) for r in rows)
-    usable_w = pdf.epw
-    col_w = usable_w / col_count
+    col_w = pdf.epw / col_count
+    line_h = 6.0  # height per wrapped line inside a cell
 
     pdf.ln(2)
     pdf.set_line_width(0.2)
@@ -177,16 +202,24 @@ def _render_table(pdf: FPDF, font_name: str, table_lines: list, is_unicode: bool
             pdf.set_text_color(24, 24, 28)
         else:
             pdf.set_font(font_name, "", 9)
-            fill = i % 2 == 0
-            pdf.set_fill_color(250, 248, 245) if fill else pdf.set_fill_color(255, 255, 255)
+            if i % 2 == 0:
+                pdf.set_fill_color(250, 248, 245)
+            else:
+                pdf.set_fill_color(255, 255, 255)
             pdf.set_text_color(50, 48, 46)
 
-        # Calculate max height needed for this row
-        row_height = 6.5
+        # Measure the tallest cell to set consistent row height
+        max_lines = 1
         for cell in row:
-            lines_needed = max(1, len(cell) // max(1, int(col_w / 2.2)) + 1)
-            row_height = max(row_height, lines_needed * 5.5)
-        row_height = min(row_height, 20)  # cap height
+            n = _cell_line_count(pdf, cell, col_w)
+            if n > max_lines:
+                max_lines = n
+        row_h = max_lines * line_h + 3  # +3mm padding
+
+        # Check if row will overflow the page; if so, add a new page
+        if pdf.get_y() + row_h > pdf.h - pdf.b_margin:
+            pdf.add_page()
+            pdf.set_font(font_name, "B" if is_header else "", 9.5 if is_header else 9)
 
         x_start = pdf.l_margin
         y_start = pdf.get_y()
@@ -195,18 +228,21 @@ def _render_table(pdf: FPDF, font_name: str, table_lines: list, is_unicode: bool
             pdf.set_xy(x_start + j * col_w, y_start)
             pdf.multi_cell(
                 col_w,
-                row_height / max(1, cell.count("\n") + 1),
+                line_h,
                 cell,
                 border=1,
                 fill=True,
                 new_x="RIGHT",
                 new_y="TOP",
                 align="L",
+                max_line_height=line_h,
             )
 
-        pdf.set_xy(pdf.l_margin, y_start + row_height)
+        # Advance Y by the full row height so all cells sit at the same baseline
+        pdf.set_xy(pdf.l_margin, y_start + row_h)
 
-    pdf.ln(3)
+    pdf.ln(4)
+    # Reset to body style
     pdf.set_font(font_name, "", 10.5)
     pdf.set_text_color(40, 38, 36)
     pdf.set_draw_color(230, 225, 220)
