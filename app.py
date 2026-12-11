@@ -87,11 +87,12 @@ html, body, [class*="css"] {
 .stTextInput > div > div > input {
     background: rgba(255,255,255,0.05) !important;
     border: 1px solid rgba(255,140,50,0.25) !important;
-    border-radius: 10px !important;
+    border-radius: 12px !important;
     color: #f0ebe0 !important;
     font-family: 'DM Sans', sans-serif !important;
-    font-size: 1rem !important;
-    padding: 0.75rem 1rem !important;
+    font-size: 1.1rem !important;
+    padding: 1.1rem 1.3rem !important;
+    min-height: 3.4rem !important;
 }
 .stTextInput > div > div > input:focus {
     border-color: #ff8c32 !important;
